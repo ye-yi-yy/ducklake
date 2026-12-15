@@ -15,11 +15,25 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Sync main from duckdb/ducklake
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Sync main while keeping fork workflows
         run: |
-          gh api --method POST repos/ye-yi-yy/ducklake/merge-upstream -f branch=main --jq .message >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/duckdb/ducklake.git refs/heads/main
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "Fork is up to date." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git merge --no-ff --no-commit FETCH_HEAD || git rev-parse --verify MERGE_HEAD
+          git rm -rf --ignore-unmatch -- .github/workflows
+          git checkout HEAD -- .github/workflows
+          git commit -m "Sync duckdb/ducklake main while preserving fork workflows"
+          git push origin HEAD:refs/heads/main
 
   check:
     if: github.repository == 'ye-yi-yy/ducklake'
