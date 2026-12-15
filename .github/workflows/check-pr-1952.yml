@@ -1,4 +1,4 @@
-name: Check DuckLake PR 1952
+name: Sync DuckLake main and check PR 1952
 
 on:
   schedule:
@@ -8,6 +8,19 @@ on:
 permissions: {}
 
 jobs:
+  sync:
+    if: github.repository == 'ye-yi-yy/ducklake'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Sync main from duckdb/ducklake
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST repos/ye-yi-yy/ducklake/merge-upstream -f branch=main --jq .message >> "$GITHUB_STEP_SUMMARY"
+
   check:
     if: github.repository == 'ye-yi-yy/ducklake'
     runs-on: ubuntu-latest
