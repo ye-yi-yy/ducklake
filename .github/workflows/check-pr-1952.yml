@@ -1,0 +1,42 @@
+name: Check DuckLake PR 1952
+
+on:
+  schedule:
+    - cron: '0 1 * * *' # 09:00 Asia/Shanghai
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.repository == 'ye-yi-yy/ducklake'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check upstream merge conflicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=https://github.com/duckdb/ducklake/pull/1952
+          for attempt in {1..6}; do
+            pr=$(gh api repos/duckdb/ducklake/pulls/1952)
+            if [[ $(jq -r .state <<< "$pr") == closed ]]; then
+              echo "$url is closed. No rebase needed." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            case $(jq -r .mergeable <<< "$pr") in
+              true)
+                echo "$url has no merge conflicts." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              false)
+                echo "$url has merge conflicts. Rebase required." >> "$GITHUB_STEP_SUMMARY"
+                echo "::error::$url has merge conflicts. Rebase required."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::GitHub could not determine mergeability for $url."
+          exit 1
